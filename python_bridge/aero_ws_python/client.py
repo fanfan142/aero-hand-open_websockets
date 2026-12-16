@@ -134,8 +134,8 @@ class AeroWebSocketClient:
         loop = self._loop
         websocket = self.websocket
         if loop and not loop.is_closed() and websocket is not None:
-            future = asyncio.run_coroutine_threadsafe(websocket.close(), loop)
             try:
+                future = asyncio.run_coroutine_threadsafe(websocket.close(), loop)
                 future.result(timeout=2.0)
             except Exception:
                 pass

@@ -152,9 +152,9 @@ v0.2.0 还依赖 `h2zero/NimBLE-Arduino@2.3.6`；直接用 Arduino IDE 打开 `f
 // WiFi 模式: 1=AP, 2=STA, 3=DUAL（优先 STA，失败回退 AP）
 #define WIFI_MODE 1
 
-// AP 模式配置
-#define AP_SSID "AeroHand_WIFI"
+// AP 模式配置：热点名由构建目标决定（lefthand 为 AeroHand_Left，righthand 为 AeroHand_Right）
 #define AP_PASSWORD "12345678"
+#define AP_CHANNEL 6
 
 // WebSocket 端口
 #define WS_PORT 8765

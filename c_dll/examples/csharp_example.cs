@@ -1,8 +1,8 @@
 /**
  * Aero Hand WebSocket DLL - C# 调用示例
  *
- * 编译: csc aero_ws_example.cs
- * 运行: aero_ws_example.exe
+ * 编译: csc csharp_example.cs
+ * 运行: csharp_example.exe
  */
 
 using System;

@@ -41,7 +41,7 @@ jobs:
       - name: List built firmware
         run: |
           echo "=== Built firmware files ==="
-          ls -la firmware_bin/firmware_*.bin 2>/dev/null || echo "No firmware files found"
+          ls -la firmware_ws_build/firmware_v*.bin 2>/dev/null || echo "No firmware files found"
           ls -la firmware_ws_build/v*/lefthand/.pio/build/esp32-s3-devkitc-1/*.bin 2>/dev/null || echo "Checking build directories..."
 
       - name: Create Firmware Package

@@ -17,6 +17,7 @@ static int invalid_api(void) {
     AeroStates states = {0};
     CHECK(aero_ws_create(NULL, 8765) == NULL);
     CHECK(aero_ws_create("127.0.0.1", 0) == NULL);
+    CHECK(aero_ws_create("127.0.0.1", 65536) == NULL);
     CHECK(aero_ws_connect(NULL, 100) == AERO_WS_INVALID_PARAM);
     CHECK(aero_ws_send_raw(NULL, "{}") == AERO_WS_INVALID_PARAM);
     CHECK(aero_ws_get_states(NULL, &states, 1) == AERO_WS_INVALID_PARAM);
@@ -25,6 +26,7 @@ static int invalid_api(void) {
 
     AeroWSHandle handle = aero_ws_create("127.0.0.1", 8765);
     CHECK(handle != NULL);
+    CHECK(aero_ws_connect(handle, 0) == AERO_WS_INVALID_PARAM);
     CHECK(aero_ws_is_connected(handle) == 0);
     CHECK(aero_ws_send_raw(handle, "{}") == AERO_WS_NOT_CONNECTED);
     CHECK(aero_ws_get_states(handle, &states, 1) == AERO_WS_NOT_CONNECTED);
@@ -69,7 +71,8 @@ int main(int argc, char **argv) {
 
     AeroStates states = {0};
     result = aero_ws_get_states(handle, &states, 3);
-    if (strcmp(scenario, "coalesced") == 0 || strcmp(scenario, "fragmented") == 0) {
+    if (strcmp(scenario, "coalesced") == 0 || strcmp(scenario, "fragmented") == 0 ||
+        strcmp(scenario, "ping") == 0) {
         CHECK(result == 1);
         CHECK(states.count == 1 && states.joints != NULL);
         CHECK(strcmp(states.joints[0].joint_id, "index_proximal") == 0);

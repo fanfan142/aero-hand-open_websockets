@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.SystemClock
@@ -184,6 +185,8 @@ class UsbSerialService(context: Context) {
     private fun openDevice(device: UsbDevice, generation: Int) {
         synchronized(portMux) {
             if (generation != connectionGeneration.get()) return
+            var openedPort: UsbSerialPort? = null
+            var openedConnection: UsbDeviceConnection? = null
             try {
                 val driver = UsbSerialProber.getDefaultProber().probeDevice(device)
                 if (driver == null) {
@@ -198,29 +201,36 @@ class UsbSerialService(context: Context) {
                     addLog(LogEntry.Error("Open USB device failed", timestamp()))
                     return
                 }
+                openedConnection = connection
 
                 val nextPort = driver.ports.firstOrNull()
                 if (nextPort == null) {
                     connection.close()
+                    openedConnection = null
                     _connectionState.value = UsbConnectionState.Error("USB 串口不可用")
                     addLog(LogEntry.Error("No USB serial port available", timestamp()))
                     return
                 }
+                openedPort = nextPort
 
                 disconnectInternalLocked()
                 nextPort.open(connection)
+                // From here the port owns the connection and closes it on port.close().
+                openedConnection = null
                 nextPort.setParameters(921600, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
                 nextPort.dtr = true
                 nextPort.rts = true
                 port = nextPort
                 currentDevice = device
+                openedPort = null
                 connectionGeneration.incrementAndGet()
                 _connectionState.value = UsbConnectionState.Connected(device.deviceName ?: "USB Serial")
                 addLog(LogEntry.Info("USB connected @ 921600", timestamp()))
                 val query = buildSerialGetPositionsFrame()
                 if (sendFrameLocked(query, query.toHexString())) readActuationStateLocked()
             } catch (e: Exception) {
-                runCatching { port?.close() }
+                runCatching { openedPort?.close() }
+                runCatching { openedConnection?.close() }
                 port = null
                 currentDevice = null
                 _connectionState.value = UsbConnectionState.Error(e.message ?: "USB 连接失败")

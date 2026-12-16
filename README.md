@@ -25,7 +25,7 @@ Android / PC / 脚本
 
 ## 当前状态
 
-最新稳定版仍是 [v1.5.8](https://github.com/fanfan142/aero-hand-open_websockets/releases/tag/v1.5.8)。当前分支的签名候选包是 [v1.6.0-rc2](https://github.com/fanfan142/aero-hand-open_websockets/releases/tag/v1.6.0-rc2)，只用于手机测试引导校准和 ESP32-S3 BLE（rc2 修复固件状态响应字段、协议文档与 C DLL 示例），不是最新正式版，也不替代 v1.5.8。云端通过或已发布不等于真机验收通过；rc1 的设备记录见[验收记录](docs/v1.6.0-rc1-device-acceptance.md)，rc2 真机验收尚未执行。
+最新稳定版仍是 [v1.5.8](https://github.com/fanfan142/aero-hand-open_websockets/releases/tag/v1.5.8)。当前分支的签名候选包是 [v1.6.0-rc3](https://github.com/fanfan142/aero-hand-open_websockets/releases/tag/v1.6.0-rc3)，只用于手机测试引导校准和 ESP32-S3 BLE（rc2 修复固件状态响应字段、协议文档与 C DLL 示例），不是最新正式版，也不替代 v1.5.8。云端通过或已发布不等于真机验收通过；rc1 的设备记录见[验收记录](docs/v1.6.0-rc1-device-acceptance.md)，rc2 真机验收尚未执行。
 
 GitHub Releases 中已有正式包时可下载：
 
@@ -83,7 +83,7 @@ WiFi 扫描需要系统 WiFi 已开启，并授予附近 WiFi / 定位权限。A
 
 | 配置 | 默认值 |
 |------|--------|
-| SSID | `AeroHand_WIFI` 或左右手专用热点名 |
+| SSID | `AeroHand_Left` / `AeroHand_Right`（由 `HAND_TYPE` 决定） |
 | 密码 | `12345678` |
 | WebSocket | `ws://192.168.4.1:8765` |
 
@@ -267,6 +267,7 @@ aero-hand-open_websockets/
 ├── android/          # Android 控制应用
 ├── c_dll/            # C ABI WebSocket 客户端库
 ├── esp32_wifi/       # ESP32 WiFi WebSocket 固件
+├── firmware_src/     # 上游原始串口固件源码
 ├── firmware_ws/      # 多版本 WebSocket 改造固件
 ├── firmware_bin/     # 历史 Arduino 构建产物，不用于当前 App
 ├── python_bridge/    # Python WebSocket 桥接

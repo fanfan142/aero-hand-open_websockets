@@ -49,17 +49,20 @@ ESP32 WiFi 控制固件，支持 AP 热点模式和 WebSocket 通信。
 在 `config.h` 中修改:
 
 ```cpp
-// WiFi模式: 1=AP热点, 2=STA连接路由器
+// WiFi模式: 1=AP热点, 2=STA连接路由器, 3=Dual(优先STA，失败回退AP)
 #define WIFI_MODE 1
 
-// AP模式热点名称和密码
-#define AP_SSID "AeroHand_WIFI"
+// 左右手选择: 0=左手(AeroHand_Left), 1=右手(AeroHand_Right)
+#define HAND_TYPE 1
 #define AP_PASSWORD "12345678"
+#define AP_CHANNEL 6
 
 // WebSocket端口
 #define WS_PORT 8765
 
-// STA 静态网络默认值，可只改 IP，其它项保持默认
+// STA 默认连接参数；静态网络可只改 IP，其它项保持默认
+#define STA_SSID "Your_WiFi_SSID"
+#define STA_PASSWORD "Your_WiFi_Password"
 #define STA_STATIC_IP "192.168.1.210"
 #define STA_GATEWAY "192.168.1.1"
 #define STA_SUBNET "255.255.255.0"
@@ -78,6 +81,7 @@ ESP32 WiFi 控制固件，支持 AP 热点模式和 WebSocket 通信。
 3. PlatformIO 云端编译；
 4. 生成 bin 协议契约检查；
 5. 上传 `firmware-ci-bin` artifact。
+
 ## 真机测试
 
 固件上传后:
@@ -90,4 +94,4 @@ ESP32 WiFi 控制固件，支持 AP 热点模式和 WebSocket 通信。
 
 ## 协议格式
 
-详见 `../../protocol/CONTROL_PROTOCOL.md`
+详见 `../../../protocol/CONTROL_PROTOCOL.md`

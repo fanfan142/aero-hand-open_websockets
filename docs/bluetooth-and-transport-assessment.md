@@ -2,7 +2,7 @@
 
 ## Scope and current status
 
-This note records what the current branch implements. It is not a device-acceptance pass, and it does not promote [v1.6.0-rc1](https://github.com/fanfan142/aero-hand-open_websockets/releases/tag/v1.6.0-rc1) over stable [v1.5.8](https://github.com/fanfan142/aero-hand-open_websockets/releases/tag/v1.5.8).
+This note records what the current branch implements. It is not a device-acceptance pass, and it does not promote [v1.6.0-rc2](https://github.com/fanfan142/aero-hand-open_websockets/releases/tag/v1.6.0-rc2) (or the earlier [v1.6.0-rc1](https://github.com/fanfan142/aero-hand-open_websockets/releases/tag/v1.6.0-rc1)) over stable [v1.5.8](https://github.com/fanfan142/aero-hand-open_websockets/releases/tag/v1.5.8).
 
 The XIAO ESP32-S3 supports Bluetooth Low Energy (BLE) and GATT according to [Seeed Studio's XIAO ESP32-S3 Bluetooth documentation](https://wiki.seeedstudio.com/cn/xiao_esp32s3_bluetooth/). On this branch that board capability is used by `firmware_ws/v0.2.0` and the Android app. Older firmware images do not gain a BLE service from an app upgrade.
 

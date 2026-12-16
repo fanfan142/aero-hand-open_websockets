@@ -12,10 +12,10 @@
 | [bluetooth-and-transport-assessment.md](bluetooth-and-transport-assessment.md) | 当前分支 WiFi / USB / BLE 实现范围与尚未完成的真机验收 |
 | [v1.6.0-quickstart.md](v1.6.0-quickstart.md) | v1.6.0 候选版三步校准与 BLE 连接说明 |
 | [v1.6.0-ble-calibration-plan.md](v1.6.0-ble-calibration-plan.md) | v1.6.0 引导式校准与 BLE 契约及云端证据 |
-| [v1.6.0-rc1-device-acceptance.md](v1.6.0-rc1-device-acceptance.md) | v1.6.0-rc1 真实设备验收记录（尚未通过） |
-| [v1.5.8-acceptance.md](v1.5.8-acceptance.md) | v1.5.8 实机反馈与验收记录 |
-| [firmware-v0.2.0-app-compatibility-audit.md](firmware-v0.2.0-app-compatibility-audit.md) | 固件 v0.2.0 与 App 兼容性审计 |
-| [固件版本分析.md](固件版本分析.md) | 上游固件版本来源与差异分析 |
+| [v1.6.0-rc1-device-acceptance.md](v1.6.0-rc1-device-acceptance.md) | v1.6.0-rc1 真实设备验收记录（仅对应 rc1，尚未通过；rc2 未执行） |
+| [v1.5.8-acceptance.md](v1.5.8-acceptance.md) | v1.5.8 实机反馈与验收记录（历史，早于 BLE 与引导式校准） |
+| [firmware-v0.2.0-app-compatibility-audit.md](firmware-v0.2.0-app-compatibility-audit.md) | 固件 v0.2.0 与 App 兼容性审计（2026-06/07 历史审计） |
+| [固件版本分析.md](固件版本分析.md) | 上游固件版本来源与差异分析（历史） |
 
 ### 项目结构
 

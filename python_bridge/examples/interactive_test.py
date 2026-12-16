@@ -200,12 +200,6 @@ class AeroHandTestShell(cmd.Cmd):
         self.prompt = 'aero> '
         print("已取消")
 
-    def do_exit(self, arg):
-        """exit - 退出多关节模式(不取消已添加的关节)"""
-        self.multi_mode = False
-        self.prompt = 'aero> '
-        print(f"待发送 {len(self.multi_joints)} 个关节指令已保留")
-
     def default(self, line):
         """处理多关节模式下的输入"""
         if self.multi_mode:
@@ -438,7 +432,6 @@ def main():
         epilog="""
 示例:
   python interactive_test.py --host 192.168.4.1 --port 8765
-  python interactive_test.py --host localhost --fake
 
 交互命令:
   help     - 显示帮助

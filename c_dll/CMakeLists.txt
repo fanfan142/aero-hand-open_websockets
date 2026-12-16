@@ -15,11 +15,9 @@ set(BUILD_SHARED_LIBS ON)
 
 if(WIN32)
     set(DLL_PREFIX "")
-    set(DLL_EXTENSION ".dll")
     set(OUTPUT_DIR ${CMAKE_BINARY_DIR}/bin)
 else()
     set(DLL_PREFIX "lib")
-    set(DLL_EXTENSION ".so")
     set(OUTPUT_DIR ${CMAKE_BINARY_DIR}/lib)
 endif()
 
@@ -48,7 +46,7 @@ endif()
 
 # Link libraries
 if(WIN32)
-    target_link_libraries(aero_ws ws2_32)
+    target_link_libraries(aero_ws ws2_32 bcrypt)
 else()
     target_link_libraries(aero_ws pthread)
 endif()
@@ -83,7 +81,7 @@ if(BUILD_TESTING AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
 
     foreach(scenario IN ITEMS coalesced fragmented bad_accept bad_status
             missing_accept incomplete_handshake incomplete_frame masked_frame
-            orphan_continuation)
+            orphan_continuation ping)
         add_test(NAME c_dll_${scenario}
             COMMAND ${PYTHON_EXECUTABLE} -I
                     ${CMAKE_CURRENT_SOURCE_DIR}/tests/socket_server.py

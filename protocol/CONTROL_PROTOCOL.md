@@ -32,6 +32,8 @@
 }
 ```
 
+固件还可能附带 `wifi_mode`、`configured_wifi_mode`、`ip`、`mdns_host` 等运行信息；能力判定以 `firmware_type` 与 `protocol_version` 为准。
+
 能力矩阵：
 
 | 固件 | `actuator_control` | 完整静态 IP 配网 |
@@ -200,10 +202,12 @@
     "command_type": "wifi_connect_sta",
     "request_id": "7-42",
     "message": "STA switch scheduled",
-    "executed": true
+    "executed": false
   }
 }
 ```
+
+`wifi_connect_sta`、`wifi_start_ap`、`wifi_clear_sta` 的匹配 ACK 表示命令已接受并进入调度，`executed` 为 `false`，不代表网络切换已经完成；实际网络状态需在重连后由 `wifi_status` / `hand_info` 确认。
 
 **状态响应（查询指令）：**
 ```json
@@ -237,6 +241,7 @@
 
 | 错误码 | 说明 |
 |--------|------|
+| COMMAND_ERROR | 固件 WebSocket 服务端（`firmware_ws v0.2.0`、`esp32_wifi`）当前统一返回的通用拒绝码 |
 | INVALID_ANGLE | 角度值超出范围 |
 | INVALID_JOINT_ID | 无效的关节ID |
 | INVALID_COMMAND | 指令字段缺失、未知指令或时长超范围 |
@@ -245,7 +250,7 @@
 | TIMEOUT | 指令执行超时 |
 | SERIAL_ERROR | 串口通信错误 |
 
-> WebSocket 响应里的 `error.code` 由各服务端实现给出；C DLL 的返回值使用 `aero_ws.h` 中的 `AERO_WS_*` 错误码，两者不是同一套枚举。
+> `firmware_ws v0.2.0` 与 `esp32_wifi` 的 WebSocket 错误响应目前统一返回 `COMMAND_ERROR`；`INVALID_*`、`PARSE_ERROR`、`SERIAL_ERROR` 等由 Python Bridge 使用（`SERVO_ERROR`、`TIMEOUT` 已定义但当前未使用）。C DLL 的返回值使用 `aero_ws.h` 中的 `AERO_WS_*` 错误码，两者不是同一套枚举。
 
 ---
 
@@ -257,6 +262,8 @@
 | middle (中端) | 0° | 90° | 0° |
 | distal (远端) | 0° | 90° | 0° |
 | thumb_rotation | -30° | 30° | 0° |
+
+Python Bridge 对 `thumb_proximal` 按拇指 CMC 屈曲校验为 0°–55°；固件与该表按 0°–90° 处理。
 
 ---
 
@@ -278,7 +285,7 @@ Python Bridge、Android USB 模式与 `firmware_src/` 官方固件使用同一 1
 | `0x22` | `GET_POS` | 7 个 0 | 相同 opcode + 7 个当前执行器位置 |
 | `0x01` | `HOMING` | 7 个 0 | 归位完成后返回 `0x01` 且 7 个值全 0；非零表示失败 |
 
-数值归一化：`raw = round((actuation - lower) / (upper - lower) * 65535)`，角度单位为度。7 个通道依次为拇指外展、拇指屈曲、拇指肌腱以及食指/中指/无名指/小指屈曲，各通道上下限见 `python_bridge/aero_ws_python/serial_hand.py` 与 Android `ControlDefinitions`；具体关节到执行器的换算由官方 SDK 的运动学模型完成。
+数值归一化：`raw = floor((actuation - lower) / (upper - lower) * 65535)`（Python Bridge 与 Android 均按截断取整，Android 再限幅到 0–65535），角度单位为度。7 个通道依次为拇指外展、拇指屈曲、拇指肌腱以及食指/中指/无名指/小指屈曲，各通道上下限见 Android `ControlDefinitions`（`Protocol.kt`）与 `python_bridge/aero_ws_python/serial_hand.py`（其上下限取自 `aero-open-sdk` 的 `AeroHandConstants`）；具体关节到执行器的换算由官方 SDK 的运动学模型完成。
 
 - `CTRL_POS` / `GET_POS` / `HOMING` 的 16 字节布局由 `struct "<2B7H"` 定义。
 - 回复可能被串口驱动拆成多次短读，接收方必须按字节缓冲直到收齐 16 字节。

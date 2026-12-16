@@ -230,16 +230,14 @@ static void zero_all_motors_locked() {
   hlscl.WritePosEx(SERVO_IDS[6], sd[6].extend_count, 2400, 0, 1023);   // Pinky to extend
 }
 
-void zero_all_motors() {
-  if (gBusMux) xSemaphoreTake(gBusMux, portMAX_DELAY);
-  zero_all_motors_locked();
-  if (gBusMux) xSemaphoreGive(gBusMux);
-}
-
+// Hold the bus for the whole sequence, including the post-homing current-limit
+// pass, so the Core1 sync-read task cannot interleave frames with it.
 void HOMING_start() {
   s_busy = true;
-  zero_all_motors();
+  if (gBusMux) xSemaphoreTake(gBusMux, portMAX_DELAY);
+  zero_all_motors_locked();
   enforceServoCurrentLimitPostHoming();
+  if (gBusMux) xSemaphoreGive(gBusMux);
   s_busy = false;
 }
 

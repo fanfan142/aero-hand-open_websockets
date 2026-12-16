@@ -207,7 +207,7 @@ def main():
         print("\n[错误] 无法连接到服务器，测试终止")
         print("请检查:")
         print("  1. ESP32是否已烧录固件")
-        print("  2. WiFi热点'AeroHand_WIFI'是否已连接")
+        print("  2. WiFi热点(AeroHand_Left / AeroHand_Right)是否已连接")
         print("  3. IP地址是否正确")
         client.disconnect()
         sys.exit(1)

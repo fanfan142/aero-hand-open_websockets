@@ -344,7 +344,6 @@ void processStaAssociation();
 const char* getWifiModeName();
 String getCurrentIp();
 void sendWifiStatus(uint8_t clientNum, const char* requestId = nullptr);
-void wsEventHandler(uint8_t num, WStype_t type, uint8_t* payload, size_t length);
 void handleWsCommand(uint8_t clientNum, const char* payload, size_t length);
 void processJsonCommand(uint8_t clientNum, const JsonDocument& doc);
 void sendWsResponse(
@@ -355,7 +354,6 @@ void sendWsResponse(
     const char* requestId = nullptr,
     bool executed = true
 );
-void broadcastJointStates();
 void blinkLED(int times);
 void scheduleWifiAction(PendingWifiAction action);
 void processPendingWifiAction();
@@ -523,7 +521,6 @@ static inline uint16_t u16_min(uint16_t a, uint16_t b) { return (a < b) ? a : b;
 
 // ---- Set-ID helpers for setting ID ---
 extern void runReIdScanAndSet(uint8_t Id, uint16_t currentLimit);
-static volatile int g_lastFoundId;
 
 // ----- Helper Functions for Set-ID Mode -----
 static bool scanRequireSingleServo(uint8_t* outId, uint8_t requestedNewId) {
@@ -552,20 +549,6 @@ static bool scanRequireSingleServo(uint8_t* outId, uint8_t requestedNewId) {
   uint8_t ack14[14] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
   sendAckFrame(SET_ID, ack14, sizeof(ack14));
   return false;
-}
-static void sendSetIdAck(uint8_t oldId, uint8_t newId, uint16_t curLimitWord) {
-  uint16_t vals[7] = {0};
-  vals[0] = oldId;
-  vals[1] = newId;
-  vals[2] = curLimitWord;
-  uint8_t out[2 + 7*2];
-  out[0] = SET_ID;  // 0x03
-  out[1] = 0x00;    // filler
-  for (int i = 0; i < 7; ++i) {
-    out[2 + 2*i + 0] = (uint8_t)(vals[i] & 0xFF);
-    out[2 + 2*i + 1] = (uint8_t)((vals[i] >> 8) & 0xFF);
-  }
-  Serial.write(out, sizeof(out));
 }
 // ---- Helper function to save and loadManual extends from NVS ------
 static void loadManualExtendsFromNVS() {
@@ -1263,7 +1246,7 @@ static bool handleHostFrame(uint8_t op, const uint8_t* payload, ControlSource so
     }
 
     case CTRL_TOR: {
-      if (!canAcceptControl(CONTROL_SOURCE_SERIAL)) {
+      if (!canAcceptControl(source)) {
         return true;
       }
       cancelPendingWsTarget();
@@ -1292,7 +1275,7 @@ static bool handleHostFrame(uint8_t op, const uint8_t* payload, ControlSource so
       }
       if (gBusMux) xSemaphoreGive(gBusMux);
 
-      markControlActivity(CONTROL_SOURCE_SERIAL);
+      markControlActivity(source);
       return true;
     }
 
@@ -1851,33 +1834,6 @@ void processPendingWifiAction() {
 }
 
 
-// WebSocket事件处理
-void wsEventHandler(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
-    switch (type) {
-        case WStype_DISCONNECTED:
-            DEBUG_PRINTF("[WS] Client %u disconnected\n", num);
-            if (g_wsControlOwner == num) {
-                cancelPendingWsTarget();
-                g_wsControlOwner = -1;
-                g_activeControlSource = CONTROL_SOURCE_NONE;
-            }
-            break;
-
-        case WStype_CONNECTED:
-            DEBUG_PRINTF("[WS] Client %u connected\n", num);
-            blinkLED(2);
-            break;
-
-        case WStype_TEXT:
-            DEBUG_PRINTF("[WS] Client %u sent %u bytes\n", num, (unsigned int)length);
-            handleWsCommand(num, (const char*)payload, length);
-            break;
-
-        default:
-            break;
-    }
-}
-
 // 根据关节名称获取编号
 uint8_t getJointNumber(const char* jointId) {
     for (uint8_t i = 0; i < JOINT_COUNT; i++) {
@@ -2232,25 +2188,6 @@ void broadcastJointStatesTo(uint8_t clientNum) {
     String output;
     serializeJson(response, output);
     wsServer.sendText(clientNum, output);
-}
-
-void broadcastJointStates() {
-    DynamicJsonDocument response(WS_STATE_DOC_CAPACITY);
-    response["type"] = "states_response";
-    response["success"] = true;
-    response["timestamp"] = millis();
-
-    JsonArray jointsData = response["data"]["joints"].to<JsonArray>();
-    for (int i = 0; i < JOINT_COUNT; i++) {
-        JsonObject joint = jointsData.createNestedObject();
-        joint["joint_id"] = JOINT_NAMES[i];
-        joint["angle"] = g_jointAngles[i];
-        joint["load"] = 0.0;
-    }
-
-    String output;
-    serializeJson(response, output);
-    wsServer.broadcastText(output);
 }
 
 void loop() {

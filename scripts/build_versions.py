@@ -161,7 +161,6 @@ def create_project(version, hand):
         f.write(PLATFORMIO_INI_TEMPLATE.format(
             version=version,
             hand=hand,
-            hand_flag=hand_flag,
             ble_dependency=ble_dependency,
             pio_platform=pio_platform,
         ))
@@ -181,7 +180,7 @@ def build_project(version, hand):
             timeout=600
         )
         if result.returncode == 0:
-            print(f"  Build successful!")
+            print("  Build successful!")
             # Find generated bin files
             build_dir = proj_dir / ".pio" / "build" / "esp32-s3-devkitc-1"
             if build_dir.exists():
@@ -204,7 +203,7 @@ def build_project(version, hand):
                 print(stderr_tail)
             return False
     except subprocess.TimeoutExpired:
-        print(f"  Build timed out!")
+        print("  Build timed out!")
         return False
     except Exception as e:
         print(f"  Build error: {e}")

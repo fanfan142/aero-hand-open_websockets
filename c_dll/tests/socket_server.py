@@ -20,7 +20,7 @@ STATES = (
 SCENARIOS = {
     "coalesced", "fragmented", "bad_accept", "bad_status",
     "missing_accept", "incomplete_handshake", "incomplete_frame",
-    "masked_frame", "orphan_continuation",
+    "masked_frame", "orphan_continuation", "ping",
 }
 
 
@@ -118,6 +118,17 @@ def serve(listener, scenario):
             peer.sendall(b"\x81\x80")
         elif scenario == "orphan_continuation":
             peer.sendall(frame(0x80, b"x"))
+        elif scenario == "ping":
+            # RFC 6455 §5.1: a client must mask every frame it sends, Pong included.
+            peer.sendall(frame(0x89, b"hi"))
+            pong_header = receive_exact(peer, 2)
+            assert pong_header[0] == 0x8A, f"expected pong, got {pong_header[0]:#x}"
+            assert pong_header[1] & 0x80, "client pong must be masked"
+            assert pong_header[1] & 0x7F == 2, "pong must echo the ping payload length"
+            mask = receive_exact(peer, 4)
+            body = receive_exact(peer, 2)
+            assert bytes(c ^ mask[i % 4] for i, c in enumerate(body)) == b"hi"
+            peer.sendall(frame(0x81, STATES))
 
 
 def main():

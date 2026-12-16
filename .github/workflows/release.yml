@@ -88,6 +88,7 @@ jobs:
 
       - name: Verify APK signature and record metadata
         run: |
+          set -o pipefail
           APK="android/app/build/outputs/apk/release/HandControl-${VERSION_NAME}.apk"
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose --print-certs "$APK" | tee android/apk-signature.txt
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" > android/apk-metadata.txt
