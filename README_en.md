@@ -13,7 +13,7 @@
 
 ## Overview
 
-> **v1.6.0-rc3 status:** [v1.5.8](https://github.com/fanfan142/aero-hand-open_websockets/releases/tag/v1.5.8) remains the latest stable release. [v1.6.0-rc3](https://github.com/fanfan142/aero-hand-open_websockets/releases/tag/v1.6.0-rc3) is a signed prerelease for phone testing of guided calibration and ESP32-S3 BLE (state-response contract, protocol doc and C DLL example fixes). It does not replace v1.5.8. Green cloud checks are not device acceptance; see the rc1 [acceptance log](docs/v1.6.0-rc1-device-acceptance.md); rc2 device acceptance is pending.
+> **v1.6.0 status:** [v1.6.0](https://github.com/fanfan142/aero-hand-open_websockets/releases/tag/v1.6.0) is the latest stable release. It includes guided calibration and ESP32-S3 BLE, and fixes the firmware state-response contract, protocol docs and C DLL examples. Earlier `v1.6.0-rc1`/`rc2`/`rc3` tags remain prerelease history and do not replace v1.6.0. Green cloud checks are not device acceptance; see the rc1 [acceptance log](docs/v1.6.0-rc1-device-acceptance.md); rc2/rc3 device acceptance is still pending.
 
 > **Cloud-only build policy:** Use GitHub Actions for builds and tests; do not run local builds/tests.
 
@@ -254,7 +254,7 @@ aero-hand-open_websockets/
 
 ## Testing
 
-Run builds and tests through GitHub Actions cloud workflows only; do not run local builds/tests. For the current v1.6.0-rc3 prerelease, use the live workflow and Release results rather than this document as build evidence. Guided three-pose capture and BLE discovery still need a real phone; a desktop emulator with a webcam is not that evidence.
+Run builds and tests through GitHub Actions cloud workflows only; do not run local builds/tests. For the current v1.6.0 release, use the live workflow and Release results rather than this document as build evidence. Guided three-pose capture and BLE discovery still need a real phone; a desktop emulator with a webcam is not that evidence.
 
 Static test commands available to the cloud workflow include:
 

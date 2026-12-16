@@ -62,7 +62,7 @@ APK 输出位置：
 
 ### CI/CD 构建与发布
 
-最新稳定版仍是 v1.5.8。当前分支的签名候选包是 [v1.6.0-rc3](https://github.com/fanfan142/aero-hand-open_websockets/releases/tag/v1.6.0-rc3)，云端结果以 GitHub Releases / Actions 为准，发布成功不代表已通过硬件验收。rc1 设备记录见[验收记录](../docs/v1.6.0-rc1-device-acceptance.md)，rc2 真机验收待补。
+最新稳定版为 [v1.6.0](https://github.com/fanfan142/aero-hand-open_websockets/releases/tag/v1.6.0)。带 `-rc` 后缀的 v1.6.0-rc1/rc2/rc3 为历史预发布候选包，不替代 v1.6.0；云端结果以 GitHub Releases / Actions 为准，发布成功不代表已通过硬件验收。rc1 设备记录见[验收记录](../docs/v1.6.0-rc1-device-acceptance.md)，rc2/rc3 真机验收待补。
 
 构建和测试使用 GitHub Actions 云端流程，不在本地执行。推送到 `main` 分支会自动触发 GitHub Actions：
 

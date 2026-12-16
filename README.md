@@ -25,7 +25,7 @@ Android / PC / 脚本
 
 ## 当前状态
 
-最新稳定版仍是 [v1.5.8](https://github.com/fanfan142/aero-hand-open_websockets/releases/tag/v1.5.8)。当前分支的签名候选包是 [v1.6.0-rc3](https://github.com/fanfan142/aero-hand-open_websockets/releases/tag/v1.6.0-rc3)，只用于手机测试引导校准和 ESP32-S3 BLE（rc2 修复固件状态响应字段、协议文档与 C DLL 示例），不是最新正式版，也不替代 v1.5.8。云端通过或已发布不等于真机验收通过；rc1 的设备记录见[验收记录](docs/v1.6.0-rc1-device-acceptance.md)，rc2 真机验收尚未执行。
+最新稳定版为 [v1.6.0](https://github.com/fanfan142/aero-hand-open_websockets/releases/tag/v1.6.0)，包含引导式三步校准与 ESP32-S3 BLE，并修复固件状态响应字段、协议文档与 C DLL 示例；带 `-rc` 后缀的 v1.6.0-rc1/rc2/rc3 为历史预发布候选包，不替代 v1.6.0。云端通过或已发布不等于真机验收通过；rc1 的设备记录见[验收记录](docs/v1.6.0-rc1-device-acceptance.md)，rc2/rc3 真机验收尚未执行。
 
 GitHub Releases 中已有正式包时可下载：
 
