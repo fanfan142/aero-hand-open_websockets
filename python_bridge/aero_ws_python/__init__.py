@@ -3,11 +3,12 @@ Aero WebSocket Python SDK
 Aero Hand Open 上位机通信Python包
 
 Usage:
+    import asyncio
     from aero_ws_python import AeroWebSocketClient, AeroWebSocketServer
 
-    # 作为服务端
+    # 作为服务端（async）
     server = AeroWebSocketServer(port=8765)
-    server.start()
+    asyncio.run(server.start())
 
     # 作为客户端
     client = AeroWebSocketClient("192.168.1.100", 8765)

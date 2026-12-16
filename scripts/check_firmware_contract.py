@@ -186,10 +186,17 @@ def check_source_target(target: Path) -> list[str]:
     if target.is_file():
         source_files = [target]
     elif target.is_dir():
+        # Skip hidden and generated build directories such as .pio, which hold
+        # third-party library examples rather than this repository's firmware.
         source_files = sorted(
             path
             for path in target.rglob("*")
-            if path.is_file() and path.suffix.lower() in SOURCE_SUFFIXES
+            if path.is_file()
+            and path.suffix.lower() in SOURCE_SUFFIXES
+            and not any(
+                part.startswith(".") or part == "build"
+                for part in path.relative_to(target).parts[:-1]
+            )
         )
     else:
         return [f"{target}: source target does not exist"]

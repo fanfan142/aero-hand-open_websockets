@@ -13,7 +13,11 @@
 
 ## Overview
 
-This project is a derivative of [TetherIA/aero-hand-open](https://github.com/TetherIA/aero-hand-open). It provides an Android controller, ESP32-S3 WebSocket firmware, a Python bridge, a C ABI library, and one shared JSON protocol.
+> **v1.6.0-rc2 status:** [v1.5.8](https://github.com/fanfan142/aero-hand-open_websockets/releases/tag/v1.5.8) remains the latest stable release. [v1.6.0-rc2](https://github.com/fanfan142/aero-hand-open_websockets/releases/tag/v1.6.0-rc2) is a signed prerelease for phone testing of guided calibration and ESP32-S3 BLE (state-response contract, protocol doc and C DLL example fixes). It does not replace v1.5.8. Green cloud checks are not device acceptance; see the rc1 [acceptance log](docs/v1.6.0-rc1-device-acceptance.md); rc2 device acceptance is pending.
+
+> **Cloud-only build policy:** Use GitHub Actions for builds and tests; do not run local builds/tests.
+
+This project is a derivative of [TetherIA/aero-hand-open](https://github.com/TetherIA/aero-hand-open). It provides an Android controller, ESP32-S3 firmware, a Python bridge, a C ABI library, and shared control protocols. On this branch the app and `firmware_ws/v0.2.0` implement WiFi, USB, and BLE. See the [Bluetooth and transport assessment](docs/bluetooth-and-transport-assessment.md) for what is implemented and what still lacks device evidence.
 
 > **Firmware compatibility warning:** do not use the historical `firmware_bin/aero_hand_wifi.ino.bin` or merged image with the current Android app. Those checked-in images contain only the legacy control protocol and are missing `actuator_control` plus every app provisioning command. Full provisioning requires the hand-specific `firmware_v0.2.0_*.bin` from Release `v1.5.5` or newer, or a Firmware CI artifact built from the same commit as the app. The `v0.2.0` filename alone does not prove compatibility: the app enables correlated-ACK provisioning only when firmware explicitly reports `protocol_version >= 2`. Legacy motion control still falls back to `multi_joint_control`.
 
@@ -22,7 +26,7 @@ This project is a derivative of [TetherIA/aero-hand-open](https://github.com/Tet
 ## Components
 | Component | Purpose | Connection |
 |-----------|---------|------------|
-| Android app | WiFi/USB control, presets, gesture following, AP-to-STA provisioning | WiFi WebSocket or USB OTG |
+| Android app | WiFi/USB/BLE control, presets, gesture following, AP-to-STA provisioning | WiFi WebSocket, USB OTG, or BLE |
 | ESP32 firmware | WebSocket server and seven-actuator hand control | ESP32-S3 to servo bus |
 | Python bridge | Wired server, scripting, and fake-mode protocol testing | USB to servo controller |
 | C DLL | C/C++/C#/ctypes integration | WebSocket to ESP32 |
@@ -34,7 +38,7 @@ This project is a derivative of [TetherIA/aero-hand-open](https://github.com/Tet
 
 The app automatically detects firmware capabilities. Current `firmware_ws` releases use `actuator_control`; unknown legacy firmware falls back to `multi_joint_control`. Provisioning is enabled only for firmware that reports the complete static-network status contract.
 
-The gesture path uses CameraX RGBA frames and MediaPipe. Conversion reuses bitmap and byte buffers, limits detection images to a 256-pixel longest side, seeds smoothing from the first frame, and sends control independently from the 10 Hz Compose UI refresh. Calibration is isolated by handedness, camera facing, and mirror mode; schema 5 invalidates older calibration records.
+The gesture path uses CameraX RGBA frames and MediaPipe. Conversion reuses bitmap and byte buffers, limits detection images to a 256-pixel longest side, seeds smoothing from the first frame, and sends control independently from the approximately 33 ms (about 30 Hz) UI state update. Calibration is isolated independently by hand, front/rear camera, and mirror mode; schema 7 invalidates older profiles while tuning settings are kept.
 
 Download `HandControl-*.apk` from GitHub Releases. Builds from `main` are signed preview artifacts produced by Android CI; pull requests build a separate debug-signed APK.
 
@@ -58,7 +62,7 @@ pip install -e .
 python -m aero_ws_python.server --fake
 
 # Run server (with real hardware)
-python -m aero_ws_python.server --serial COM3 --baudrate 115200
+python -m aero_ws_python.server --serial COM3 --baudrate 921600
 ```
 
 **Features**: Simple, easy to develop and debug, low latency, stable and reliable.
@@ -247,7 +251,9 @@ aero-hand-open_websockets/
 
 ## Testing
 
-Static tests can be run without compiling Android or firmware:
+Run builds and tests through GitHub Actions cloud workflows only; do not run local builds/tests. For v1.6.0-rc1, use the live workflow and Release results rather than this document as build evidence. Guided three-pose capture and BLE discovery still need a real phone; a desktop emulator with a webcam is not that evidence.
+
+Static test commands available to the cloud workflow include:
 
 ```bash
 python -m pytest python_bridge/tests scripts/tests -q
@@ -256,11 +262,11 @@ python scripts/check_firmware_contract.py esp32_wifi/firmware/aero_hand_wifi fir
 
 GitHub Actions is the release build gate:
 
-- Android CI: Python tests, Android JVM tests, and a signed preview APK from `main`
+- Android CI: Python 3.10/3.11 tests, Android JVM tests, and a signed preview APK from `main` using preview base `1.6.0`
 - Firmware CI: checker tests, standalone firmware, v0.2.0 left/right builds, compiled-binary contract checks, and firmware artifacts
 - Tag workflows: signed Android APK plus release firmware binaries
 
-Cloud compilation does not replace hardware validation. AP-to-STA switching, legacy fallback, left/right recalibration, gesture FPS/GC, and continuous servo response must still be checked on devices.
+Cloud compilation does not replace hardware validation. v1.5.8 includes native Espressif VID support, USB joint-cache synchronization, and loop-driven STA association. v1.6.0-rc1 adds guided calibration that rejects an outward thumb and an ESP32-S3 BLE path that rechecks the link before homing. Real enumeration, serial latency, transport handoff, BLE pairing, and actuator response still need hardware validation. AP-to-STA switching, legacy fallback, left/right recalibration, gesture FPS/GC, skeleton alignment, inward thumb capture, and continuous servo response must still be checked on devices.
 
 ---
 

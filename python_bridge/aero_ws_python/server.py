@@ -3,10 +3,11 @@ Aero WebSocket Server
 WebSocket服务端实现
 
 用法:
+    import asyncio
     from aero_ws_python import AeroWebSocketServer
 
     server = AeroWebSocketServer(port=8765, serial_port="COM3")
-    server.start()
+    asyncio.run(server.start())
 """
 
 import asyncio

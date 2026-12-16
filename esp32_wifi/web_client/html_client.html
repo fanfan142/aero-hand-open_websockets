@@ -577,9 +577,15 @@
                 return;
             }
 
-            if (message.type === 'states_response' && Array.isArray(message.data)) {
-                const compactState = protocolJointsToCompactState(message.data);
-                setCompactState(compactState);
+            if (message.type === 'states_response') {
+                // Accept canonical {"data":{"joints":[...]}} and the legacy array form.
+                const joints = Array.isArray(message.data)
+                    ? message.data
+                    : (message.data && Array.isArray(message.data.joints) ? message.data.joints : null);
+                if (joints) {
+                    const compactState = protocolJointsToCompactState(joints);
+                    setCompactState(compactState);
+                }
             }
         }
 

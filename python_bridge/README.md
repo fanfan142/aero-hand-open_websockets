@@ -23,9 +23,10 @@ pip install -e .
 
 ## 依赖
 
-- Python 3.8+
-- websockets >= 10.0
+- Python 3.10+（与 `pyproject.toml` 的 `requires-python` 一致）
+- websockets >= 10.0, < 16
 - pyserial >= 3.5
+- 安装 `pip install -e .` 时还会从 `pyproject.toml` 拉取固定提交的 `aero-open-sdk`（需要 git 与网络）
 
 ## 快速开始
 
@@ -50,9 +51,11 @@ asyncio.run(main())
 或命令行运行：
 
 ```bash
-python -m aero_ws_python.server --serial COM3 --baudrate 115200
+python -m aero_ws_python.server --serial COM3 --baudrate 921600
 python -m aero_ws_python.server --fake  # 无硬件测试模式
 ```
+
+真实串口使用官方 16 字节二进制协议，默认 921600 波特率；改小波特率会与舵机控制板不匹配。
 
 ### 客户端模式（连接到 ESP32）
 
@@ -78,9 +81,11 @@ client.disconnect()
 
 ## 测试
 
+本项目以 GitHub Actions 云端测试为发布门禁（Python 3.10 / 3.11）；本地仅建议做改动前的最小验证：
+
 ```bash
-pip install pytest
-python -m pytest tests/ -v
+pip install -e ".[dev]"
+python -m pytest tests -q
 ```
 
 ## 协议格式

@@ -523,7 +523,7 @@ void processJsonCommand(uint8_t clientNum, const JsonDocument& doc) {
         response["success"] = true;
         response["timestamp"] = millis();
 
-        JsonArray jointsData = response["data"].to<JsonArray>();
+        JsonArray jointsData = response["data"]["joints"].to<JsonArray>();
         for (int i = 0; i < JOINT_COUNT; i++) {
             JsonObject joint = jointsData.add<JsonObject>();
             joint["joint_id"] = JOINT_NAMES[i];

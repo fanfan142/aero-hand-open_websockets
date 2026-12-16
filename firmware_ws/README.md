@@ -25,7 +25,7 @@ firmware_ws/
 └── v0.2.0/               # 原始版本 v0.2.0 + WebSocket
 ```
 
-**注意**: 每个版本目录包含完整独立的项目文件，可直接使用 PlatformIO 或 Arduino IDE 构建。
+**注意**: v0.1.x 目录只含源码与共享库文件，构建需通过 `scripts/build_versions.py` 生成 PlatformIO 工程（见下文“编译”）。v0.2.0 为当前统一固件，额外实现 USB CDC、BLE GATT 与 mDNS，并保留 `v0.2.0/firmware/firmware.ino` 作为与顶层 `firmware.ino` 逐字节一致的镜像。
 
 Android App 的完整静态 IP 配网仅对声明 `protocol_version >= 2` 的当前固件开放。发布产物应来自 `v1.5.5+` Release，或来自与 App 同一提交的 Firmware CI artifact。v0.1.x 虽支持 WebSocket 控制和旧 SSID/密码配置，但不会保存或回传静态 IP、网关、子网和 DNS；未声明协议版本的旧 v0.2.0 也没有关联 ACK，二者都不能作为当前 App 的 AP→STA 推荐固件。
 
@@ -123,28 +123,33 @@ wsServer.loop();
 {"type": "response", "success": false, "timestamp": 12345, "error": {"code": "COMMAND_ERROR", "message": "Invalid joint_id"}}
 
 // 状态响应
-{"type": "states_response", "success": true, "timestamp": 12345, "data": [...]}
+{"type": "states_response", "success": true, "timestamp": 12345, "data": {"joints": [{"joint_id": "index_proximal", "angle": 0.0, "load": 0.0}]}}
 ```
 
 ## 编译
 
 正式产物由 GitHub Actions 编译。Firmware CI 构建 v0.2.0 左右手并检查生成 bin 的完整协议标记；版本标签由 Firmware Release 生成可烧录资产。仓库 `firmware_bin/` 中的历史 Arduino 镜像不属于这条发布链。
 
-使用 PlatformIO:
+各版本目录不含 `platformio.ini`；平台工程由 `scripts/build_versions.py` 生成到 `firmware_ws_build/<version>/<hand>/`（v0.2.0 自动追加 NimBLE 依赖与 `espressif32@6.10.0`）：
 
 ```bash
-cd firmware_ws/v0.1.x
-pio run
+# 生成并编译全部版本（需要平台工具 pio）
+python scripts/build_versions.py
+
+# 只准备并编译推荐的 v0.2.0 左右手
+python -c "from scripts.build_versions import create_project; create_project('v0.2.0', 'lefthand'); create_project('v0.2.0', 'righthand')"
+pio run -d firmware_ws_build/v0.2.0/lefthand -e esp32-s3-devkitc-1
+pio run -d firmware_ws_build/v0.2.0/righthand -e esp32-s3-devkitc-1
 ```
 
-或使用 Arduino IDE 将 `firmware_ws/v0.1.x/` 目录作为项目打开。
+v0.2.0 还依赖 `h2zero/NimBLE-Arduino@2.3.6`；直接用 Arduino IDE 打开 `firmware_ws/v0.2.0/` 时需自行在库管理器安装 NimBLE-Arduino、ArduinoJson 与 WebSockets 库。
 
 ## 配置
 
 在 `config.h` 中修改:
 
 ```cpp
-// WiFi 模式: 1=AP, 2=STA
+// WiFi 模式: 1=AP, 2=STA, 3=DUAL（优先 STA，失败回退 AP）
 #define WIFI_MODE 1
 
 // AP 模式配置
@@ -156,4 +161,4 @@ pio run
 ```
 
 ---
-*最后更新: 2026-07-20*
+*最后更新: 2026-12-16*

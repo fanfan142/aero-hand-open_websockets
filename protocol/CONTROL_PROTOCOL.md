@@ -1,7 +1,7 @@
 # Aero Hand Open - 通信协议文档
 
-*Created: 2026/3/28 · Updated: 2026/7/20*
-*Version: 1.1*
+*Created: 2026/3/28 · Updated: 2026/12/16*
+*Version: 1.2*
 
 ---
 
@@ -12,7 +12,7 @@
 | 模式 | 传输层 | 端口 | 说明 |
 |------|--------|------|------|
 | WebSocket | TCP | 8765 | 建议用于局域网/无线控制 |
-| Serial | USB/TTL | COMx, 115200 baud | 建议用于有线直连 |
+| Serial | USB CDC | COMx, 921600 baud | 官方 16 字节二进制帧，见第 4 节 |
 
 ---
 
@@ -239,9 +239,13 @@
 |--------|------|
 | INVALID_ANGLE | 角度值超出范围 |
 | INVALID_JOINT_ID | 无效的关节ID |
+| INVALID_COMMAND | 指令字段缺失、未知指令或时长超范围 |
+| PARSE_ERROR | JSON 解析失败 |
 | SERVO_ERROR | 舵机通信错误 |
 | TIMEOUT | 指令执行超时 |
 | SERIAL_ERROR | 串口通信错误 |
+
+> WebSocket 响应里的 `error.code` 由各服务端实现给出；C DLL 的返回值使用 `aero_ws.h` 中的 `AERO_WS_*` 错误码，两者不是同一套枚举。
 
 ---
 
@@ -256,27 +260,29 @@
 
 ---
 
-## 4. 串口二进制协议（可选）
+## 4. 串口二进制协议（官方 USB CDC 帧）
 
-如对方工控机需要直接发送串口指令，可使用以下二进制格式：
+Python Bridge、Android USB 模式与 `firmware_src/` 官方固件使用同一 16 字节帧，小端序，波特率 **921600**：
 
-| 字节位置 | 内容 | 说明 |
+| 字节位置 | 长度 | 内容 |
 |----------|------|------|
-| 0 | 0x55 | 包头 |
-| 1 | 0x01 | 版本号 |
-| 2 | servo_id | 舵机ID (0-14) |
-| 3 | angle_low | 角度低8位 |
-| 4 | angle_high | 角度高8位 |
-| 5 | checksum | 校验和 (XOR) |
+| 0 | 1 | 操作码 opcode |
+| 1 | 1 | 保留位（0x00） |
+| 2–15 | 14 | 7 个小端 `uint16` 数值（0–65535） |
 
-**角度计算：**
-```
-angle_low = angle & 0xFF
-angle_high = (angle >> 8) & 0xFF
-checksum = 0x55 ^ 0x01 ^ servo_id ^ angle_low ^ angle_high
-```
+操作码：
 
-**波特率：** 115200
+| 操作码 | 名称 | 请求 payload | 回复 |
+|--------|------|--------------|------|
+| `0x11` | `CTRL_POS` | 7 个执行器的归一化目标位置 | 无 ACK（写入即返回） |
+| `0x22` | `GET_POS` | 7 个 0 | 相同 opcode + 7 个当前执行器位置 |
+| `0x01` | `HOMING` | 7 个 0 | 归位完成后返回 `0x01` 且 7 个值全 0；非零表示失败 |
+
+数值归一化：`raw = round((actuation - lower) / (upper - lower) * 65535)`，角度单位为度。7 个通道依次为拇指外展、拇指屈曲、拇指肌腱以及食指/中指/无名指/小指屈曲，各通道上下限见 `python_bridge/aero_ws_python/serial_hand.py` 与 Android `ControlDefinitions`；具体关节到执行器的换算由官方 SDK 的运动学模型完成。
+
+- `CTRL_POS` / `GET_POS` / `HOMING` 的 16 字节布局由 `struct "<2B7H"` 定义。
+- 回复可能被串口驱动拆成多次短读，接收方必须按字节缓冲直到收齐 16 字节。
+- 归位最长可能等待约 175 秒，调用方需自行设置足够的超时。
 
 ---
 
@@ -311,19 +317,28 @@ client.disconnect()
 ```c
 #include "aero_ws.h"
 
-// 初始化
-AeroWSHandle handle = aero_ws_create();
-aero_ws_connect(handle, "192.168.1.100", 8765);
+// 创建句柄，再连接
+AeroWSHandle handle = aero_ws_create("192.168.1.100", 8765);
+if (handle != NULL && aero_ws_connect(handle, 5000) == AERO_WS_OK) {
+    // 单关节控制
+    aero_ws_set_joint(handle, "index_proximal", 45.0f, 500);
 
-// 控制关节
-AeroJoint joints[] = {{"index_proximal", 45.0}};
-aero_ws_set_joints(handle, joints, 1, 500);
+    // 多关节控制
+    AeroJoint joints[] = {
+        {"index_proximal", 45.0f, 0.0f},
+        {"index_middle", 30.0f, 0.0f},
+    };
+    aero_ws_set_joints(handle, joints, 2, 500);
 
-// 获取状态
-AeroStates states;
-aero_ws_get_states(handle, &states);
+    // 获取状态（max_count 为最多接收的关节数 15）
+    AeroStates states = {0};
+    if (aero_ws_get_states(handle, &states, 15) >= 0) {
+        aero_ws_free_states(&states);
+    }
+}
 
-// 销毁
+// 断开并销毁
+aero_ws_disconnect(handle);
 aero_ws_destroy(handle);
 ```
 
@@ -337,8 +352,4 @@ aero_ws_destroy(handle);
 | 单指令处理延迟 | < 20 ms |
 | WiFi 传输距离 (AP模式) | < 5m |
 | WiFi 频段 | 2.4 GHz |
-| 串口波特率 | 115200 |
-
----
-
-*最后更新：2026-03-28*
+| USB 串口波特率 | 921600 |
