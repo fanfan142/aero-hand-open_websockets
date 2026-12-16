@@ -9,7 +9,7 @@ https://github.com/user-attachments/assets/b9ed0a9f-7e19-4603-96f7-cb8995c56a5b
   <img src="https://img.shields.io/badge/license-Apache--2.0-green" alt="license">
 </p>
 
-本仓库是 Aero Hand Open 灵巧手的 WebSocket 通信扩展，提供 Android 控制 App、ESP32 WiFi 固件、Python Bridge、C DLL 和统一 JSON 协议。目标是让灵巧手可以通过手机、电脑脚本或跨语言程序稳定控制。
+本仓库是 Aero Hand Open 灵巧手的通信扩展，提供 Android 控制 App、ESP32 固件、Python Bridge、C DLL 和统一协议。目标是让灵巧手可以通过手机、电脑脚本或跨语言程序稳定控制。当前分支的 App 与 `firmware_ws/v0.2.0` 已实现 WiFi、USB 和 BLE 传输；实现范围与未完成的真机验收见[蓝牙与传输评估](docs/bluetooth-and-transport-assessment.md)。
 
 ```text
 Android / PC / 脚本
@@ -23,17 +23,19 @@ Android / PC / 脚本
 
 ---
 
-## 当前发布
+## 当前状态
 
-最新正式包在 GitHub Releases 下载：
+最新稳定版为 [v1.6.0](https://github.com/fanfan142/aero-hand-open_websockets/releases/tag/v1.6.0)，包含引导式三步校准与 ESP32-S3 BLE，并修复固件状态响应字段、协议文档与 C DLL 示例；带 `-rc` 后缀的 v1.6.0-rc1/rc2/rc3 为历史预发布候选包，不替代 v1.6.0。云端通过或已发布不等于真机验收通过；rc1 的设备记录见[验收记录](docs/v1.6.0-rc1-device-acceptance.md)，rc2/rc3 真机验收尚未执行。
+
+GitHub Releases 中已有正式包时可下载：
 
 - Android APK：`HandControl-*.apk`
 - WebSocket 固件：`firmware_v*_lefthand.bin` / `firmware_v*_righthand.bin`
-- 预览包：`main` 分支推送后由 Android CI 使用正式密钥构建签名 APK 并上传 artifact
+- `main` 分支预览包由 Android CI 云端构建并上传 artifact；当前预览 base 为 `1.6.0`，版本名形如 `1.6.0-t<run_number>`，它不是 v1.6.0 已正式发布的证明。
 
-发布标签会同时触发 Android Release 和 Firmware Release，同一个 Release 页面会包含 APK 与固件 bin。
+发布标签会同时触发 Android Release 和 Firmware Release；只有工作流完成后，Release 页面才会包含对应 APK 与固件 bin。
 
-> **固件兼容性提示**：不要再使用仓库 `firmware_bin/` 中的 `aero_hand_wifi.ino.bin` 或 merged 镜像作为 App 配套固件。现有历史镜像只包含旧控制协议，缺少 `actuator_control` 和全部 App 配网命令。完整配网必须使用 `v1.5.5` 或更高版本 Release 中与左右手匹配的 `firmware_v0.2.0_*.bin`，也可使用与当前 App 同一提交生成的 Firmware CI artifact。文件名中的 `v0.2.0` 本身不代表支持完整配网；App 只在固件明确回传 `protocol_version >= 2` 时启用关联 ACK 配网。旧固件仍可降级使用 `multi_joint_control`。
+> **固件兼容性提示**：不要使用仓库 `firmware_bin/` 中的 `aero_hand_wifi.ino.bin` 或 merged 镜像作为 App 配套固件。历史镜像只包含旧控制协议，缺少 `actuator_control` 和 App 配网命令。完整配网的历史最低要求仍为 `v1.5.5+` Release 中与左右手匹配的 `firmware_v0.2.0_*.bin`，或与当前 App 同一提交生成的 Firmware CI artifact。`v0.2.0` 文件名本身不证明兼容；App 只在固件明确回传 `protocol_version >= 2` 时启用关联 ACK 配网。旧固件仍可降级使用 `multi_joint_control`。
 
 ---
 
@@ -53,7 +55,7 @@ Android / PC / 脚本
 
 主要功能：
 
-- WiFi WebSocket / USB OTG 双连接模式
+- WiFi WebSocket / USB OTG / BLE 三种连接模式；旧固件没有 BLE 服务，升级 App 不会给旧固件补上蓝牙
 - 7 通道紧凑控制映射到灵巧手执行器
 - 15 关节状态显示与回填
 - 预设动作：张开、抓握、捏取、OK、剪刀手、点赞、石头/布/剪刀等
@@ -62,7 +64,7 @@ Android / PC / 脚本
 - 静态 IP、网关、子网、DNS 可自定义，默认值可自动补全
 - 自动识别固件能力：新版使用 7 执行器控制，旧版降级为 15 关节控制
 - 配网等待设备回传匹配的 SSID/静态 IP 后才切换 STA，不再把 WebSocket 入队成功当作设备执行成功
-- 手势检测复用图像缓冲区并限制检测尺寸；控制发送与 10 Hz UI 刷新解耦
+- 手势检测复用图像缓冲区并限制检测尺寸；控制发送独立于约 33 ms（约 30 Hz）的 UI 状态更新
 
 安装流程：
 
@@ -81,7 +83,7 @@ WiFi 扫描需要系统 WiFi 已开启，并授予附近 WiFi / 定位权限。A
 
 | 配置 | 默认值 |
 |------|--------|
-| SSID | `AeroHand_WIFI` 或左右手专用热点名 |
+| SSID | `AeroHand_Left` / `AeroHand_Right`（由 `HAND_TYPE` 决定） |
 | 密码 | `12345678` |
 | WebSocket | `ws://192.168.4.1:8765` |
 
@@ -197,7 +199,7 @@ pip install -e .
 python -m aero_ws_python.server --fake
 ```
 
-运行测试：
+GitHub Actions 云端测试命令（不要在本地运行）：
 
 ```bash
 cd python_bridge
@@ -249,7 +251,7 @@ cmake --build build --config Release
 
 | Workflow | 触发条件 | 产物 |
 |----------|----------|------|
-| Android CI | push / PR 到 `main` | Python 3.8/3.11 测试、Android JVM 测试；main 产出正式密钥签名预览 APK，PR 产出调试签名 APK |
+| Android CI | push / PR 到 `main` | GitHub 云端 Python 3.10/3.11 测试、Android JVM 测试；当前预览 base 为 1.6.0，main 产出正式密钥签名预览 APK，PR 产出调试签名 APK |
 | Firmware CI | push / PR 到 `main` | 独立 WiFi 固件与 v0.2.0 左右手云端编译、源码/bin 协议检查 |
 | Android Release | 推送 `v*` 标签 | 测试通过后的签名 Release APK |
 | Firmware Release | 推送 `v*` 标签 | 协议检查通过的多版本左右手固件 bin |
@@ -265,6 +267,7 @@ aero-hand-open_websockets/
 ├── android/          # Android 控制应用
 ├── c_dll/            # C ABI WebSocket 客户端库
 ├── esp32_wifi/       # ESP32 WiFi WebSocket 固件
+├── firmware_src/     # 上游原始串口固件源码
 ├── firmware_ws/      # 多版本 WebSocket 改造固件
 ├── firmware_bin/     # 历史 Arduino 构建产物，不用于当前 App
 ├── python_bridge/    # Python WebSocket 桥接
@@ -283,14 +286,16 @@ aero-hand-open_websockets/
 - Android 不再尝试主动打开系统 WiFi，改为提示用户手动开启。
 - AP→STA 配网校验 SSID、密码长度、IPv4、连续子网掩码及 IP/网关同网段，并等待固件状态确认。
 - 固件能力识别失败或发现旧协议时，控制自动降级为 `multi_joint_control`，配网入口明确禁用。
-- 手势首帧直接初始化平滑器，标定按手别/摄像头/镜像隔离，旧 schema 自动失效。
+- 手势首帧直接初始化平滑器；标定按手别、前/后摄和镜像状态独立保存，schema 7 使旧标定失效，调参设置保留。
 - 相机 RGBA 转换复用 Bitmap/ByteArray/采样索引，检测边长限制为 256；物理控制不再依赖 Compose 整屏刷新。
 - Pull Request 的 Debug 构建不读取签名 Secrets；main 预览与标签 Release 均强制使用正式密钥。
 - Firmware Release 文档明确应用固件烧录地址为 `0x10000`。
 - `firmware_bin/` 历史镜像已确认缺少完整 App 协议，README 不再推荐烧录。
 - WebSocket payload、C DLL 输入校验、USB 串口短读、旧 WebSocket 回调覆盖等问题已在前序版本加固。
+- v1.5.8 纳入 native Espressif USB VID、USB 后状态缓存同步及非阻塞 STA 连接修复；云端测试/编译验证与真实设备枚举、串口延迟和切网联调分开验收。
+- v1.6.0-rc1 增加引导式三步校准和 ESP32-S3 BLE。第三步要求拇指朝食指内收，幅度达标但方向向外时拒绝保存。BLE 归位在舵机总线等待之后会再次检查连接和命令时限。这些是软件门禁，不是手机或机械手验收。
 
-真实硬件仍需在云端构建通过后验证：AP→STA 切网、旧固件降级、左右手重新标定、手势 FPS/GC 以及连续跟随时的舵机响应。
+真实硬件仍需在云端构建通过后验证：AP→STA 切网、旧固件降级、左右手重新标定、手势 FPS/GC、BLE 发现/配对/状态回读，以及连续跟随时的舵机响应。桌面安卓模拟器即使能打开虚拟摄像头，也不能代替真机验收。
 
 ---
 

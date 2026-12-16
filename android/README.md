@@ -1,10 +1,11 @@
 # Aero Hand Open - Android App
 
-Android 原生应用，用于通过 WiFi 或 USB OTG 控制 Aero Hand Open 机械手。
+Android 原生应用，用于通过 WiFi、USB OTG 或 BLE 控制 Aero Hand Open 机械手。当前分支的 App 与 `firmware_ws/v0.2.0` 已实现这三种连接；旧固件没有 BLE 服务。实现范围和尚未完成的真机验收见[蓝牙与传输说明](../docs/bluetooth-and-transport-assessment.md)。
 
 ## 功能特性
 
 - **WiFi WebSocket 控制**：通过局域网连接 ESP32 WebSocket 服务器
+- **BLE 直连**：扫描并连接 `firmware_ws/v0.2.0` 的 BLE GATT 服务，绑定后校验身份并接收状态通知（Just Works 加密，不含 MITM 认证）
 - **WiFi 配网**：校验并下发 SSID、密码、静态 IP、网关、子网和 DNS，收到设备状态确认后再切 STA
 - **固件能力检测**：按 `firmware_type/protocol_version` 选择能力；未知旧固件自动降级为 `multi_joint_control`
 - **USB OTG 串口控制**：支持常见 USB 串口桥接芯片，默认 921600 波特率
@@ -43,7 +44,9 @@ USB 模式下会进一步把 7 通道控制映射为 Aero Hand SDK 同源的 16 
 - Android SDK 34
 - JDK 17
 
-### 命令行构建
+### 命令行构建参考
+
+仅供 CI 配置参考；本项目按 GitHub Actions 云端构建/测试流程验证，不在本地运行构建或测试。
 
 `assembleDebug` 可使用 Android 默认调试签名；`assembleRelease` 必须配置 `android/keystore.properties` 或对应环境变量，否则只会生成未签名产物，不能用于正式安装。
 
@@ -59,20 +62,22 @@ APK 输出位置：
 
 ### CI/CD 构建与发布
 
-推送到 `main` 分支会自动触发 GitHub Actions：
+最新稳定版为 [v1.6.0](https://github.com/fanfan142/aero-hand-open_websockets/releases/tag/v1.6.0)。带 `-rc` 后缀的 v1.6.0-rc1/rc2/rc3 为历史预发布候选包，不替代 v1.6.0；云端结果以 GitHub Releases / Actions 为准，发布成功不代表已通过硬件验收。rc1 设备记录见[验收记录](../docs/v1.6.0-rc1-device-acceptance.md)，rc2/rc3 真机验收待补。
 
-- 运行 Python 3.8/3.11 测试和 Android JVM 单元测试
+构建和测试使用 GitHub Actions 云端流程，不在本地执行。推送到 `main` 分支会自动触发 GitHub Actions：
+
+- 在 GitHub Actions 云端运行 Python 3.10/3.11 测试和 Android JVM 单元测试
 - 使用正式密钥构建非调试的签名预览 APK
-- 版本名自动生成 `1.5.5-t<run_number>`
+- 当前预览版本名为 `1.6.0-t<run_number>`；不代表 v1.6.0 已正式发布
 - 上传 `aero-hand-preview-apk` Actions Artifact
 
 Pull Request 不读取仓库签名 Secrets，只构建默认调试签名的 Debug APK，用于编译回归，不用于覆盖正式安装包。
 
-推送版本号标签（例如 `v1.5.5`）会触发正式发布工作流：
+推送版本号标签（例如 `v1.6.0`）会触发正式发布工作流：
 
 - 构建已签名 `release` APK（使用统一发布密钥）
 - 自动创建对应版本 Release
-- 上传 `app-release.apk`
+- 上传 `HandControl-<version>.apk`
 
 > `main` 的签名预览包与标签 Release 使用同一密钥和同一套 `versionCode` 规则，可直接覆盖升级。Pull Request 的 Debug APK 使用另一套签名，不能覆盖正式包。
 
@@ -106,7 +111,7 @@ Pull Request 不读取仓库签名 Secrets，只构建默认调试签名的 Debu
 
 云端构建默认使用：
 
-- 预览 `versionName = 1.5.5-t<github.run_number>`
+- 预览 `versionName = 1.6.0-t<github.run_number>`
 - 正式版 `versionName = <tag 去掉 v 前缀>`
 - `versionCode = 100000 + git rev-list --count HEAD`
 
@@ -114,14 +119,14 @@ Android CI 与 Android Release 会完整检出 Git 历史；同一提交得到�
 
 ### MediaPipe 手势识别排障建议
 
-当前实现已修复以下关键问题：
+实现包含以下处理，GitHub 云端构建/测试结果与真机验收分别记录；尤其须在设备上确认“开始采集…”可成功记录三步姿势（重点检查第三步拇指内收）：
 
-1. 校准状态不再在检测帧里自动跳步，改为仅在“记录姿势”按钮触发时推进；
+1. 校准状态不再在检测帧里自动跳步，改为仅在用户点击“开始采集…”后开始：每步一次点击自动采集 5 个稳定新帧（约 1 秒），成功后进入下一步；点按前不累计帧，失手、换手或切镜头会丢弃本次采集，第二步/第三步失败时保留重采入口；
 2. `detectForVideo` 时间戳保持单调递增，GPU 失败时自动回退 CPU；
 3. RGBA 转换限制检测边长为 256，并复用 Bitmap、ByteArray 和采样索引，避免超大相机帧转换与频繁 GC；
 4. 平滑器首帧直接初始化，控制时长按检测帧周期自适应到 40-120 ms；
-5. 控制帧与 Compose UI 状态分离，机械手发送不再被整屏重组阻塞，UI 控制值限制为 10 Hz；
-6. 标定按左右手、前后摄和镜像上下文隔离，schema 5 会使旧标定自动失效。
+5. 控制帧与 Compose UI 状态分离，机械手发送不再被整屏重组阻塞，UI 状态更新间隔约 33 ms（约 30 Hz），独立于控制链路；
+6. 标定按左右手、前/后摄像头和镜像模式分别隔离，schema 7 会使旧标定失效，调参设置保留。
 
 若仍识别差，优先检查：
 
@@ -156,6 +161,15 @@ Android CI 与 Android Release 会完整检出 Git 历史；同一提交得到�
 5. 点击“下发并切 STA”；App 先等待设备回传相同 SSID 与静态 IP，再发送切换指令
 6. 如果 2.5 秒内未确认，设备保持当前网络，App 会报告固件过旧或参数被拒绝
 7. 确认成功后让手机切到同一个 WiFi，使用 App 预填的静态 IP 重新连接
+
+### BLE 模式
+
+1. 固件须为包含 BLE 服务的 `firmware_ws/v0.2.0`；旧固件没有 BLE 服务，升级 App 不会补齐
+2. 开启手机系统蓝牙，展开“连接控制台”，切到 **Bluetooth** 页签
+3. 点“扫描 Aero Hand”，按系统提示授予附近设备权限（Android 12+ 为附近设备权限，Android 8–11 为定位权限）
+4. 从列表选中设备后点“连接所选设备”，按系统提示完成首次配对；App 会校验固件身份、启用状态通知，完成后显示 **BLE 已连接** 与 **ONLINE**
+5. 首次验证先断开执行器只做只读状态回读，不要在独立通信测试板上发送归位、动作或扭矩；BLE 使用 Just Works 加密绑定，不含 MITM 认证，断连也不是急停
+6. 完整步骤与排障见 [v1.6.0 候选版使用说明](../docs/v1.6.0-quickstart.md)
 
 ### USB 模式
 

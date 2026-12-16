@@ -80,7 +80,14 @@ class WebSocketService {
         _connectionState.value = ConnectionState.Connecting
         addLog(LogEntry.Info("Connecting to $url...", timestamp()))
 
-        val request = Request.Builder().url(url).build()
+        val request = try {
+            Request.Builder().url(url).build()
+        } catch (e: IllegalArgumentException) {
+            // Manual host entry can contain spaces, schemes or path characters.
+            _connectionState.value = ConnectionState.Error("服务器地址无效：$host:$port")
+            addLog(LogEntry.Error("Invalid server address: $url", timestamp()))
+            return
+        }
         val nextWebSocket = client.newWebSocket(request, object : WebSocketListener() {
             private fun isCurrent(): Boolean = connectionToken.get() == token
 

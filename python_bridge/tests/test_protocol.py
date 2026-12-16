@@ -150,3 +150,34 @@ def test_build_error_response_uses_invalid_command_code():
     response = build_response(False, "joint_control", error_msg="bad request")
     assert '"success": false' in response
     assert f'"code": "{ErrorCode.INVALID_COMMAND}"' in response
+
+
+def test_parse_integral_float_duration_and_reject_fractional():
+    """JSON has one number type: 500.0 is an integer duration, 500.5 is not."""
+    json_str = '''
+    {
+        "type": "joint_control",
+        "data": {
+            "joint_id": "index_proximal",
+            "angle": 45.0,
+            "duration_ms": 500.0
+        }
+    }
+    '''
+    cmd, error = parse_command(json_str)
+    assert error is None
+    assert cmd.duration_ms == 500
+    assert isinstance(cmd.duration_ms, int)
+
+    cmd, error = parse_command(json_str.replace("500.0", "500.5"))
+    assert cmd is None
+    assert error == "Field 'duration_ms' must be an integer"
+
+    cmd, error = parse_command(json_str.replace("500.0", '"500"'))
+    assert error is None
+    assert cmd.duration_ms == 500
+
+    # Superscript digits pass str.isdigit() but int() rejects them.
+    cmd, error = parse_command(json_str.replace("500.0", '"5\\u00b2"'))
+    assert cmd is None
+    assert error == "Field 'duration_ms' must be an integer"

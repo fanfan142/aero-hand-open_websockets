@@ -3,10 +3,11 @@ Aero WebSocket Server
 WebSocket服务端实现
 
 用法:
+    import asyncio
     from aero_ws_python import AeroWebSocketServer
 
     server = AeroWebSocketServer(port=8765, serial_port="COM3")
-    server.start()
+    asyncio.run(server.start())
 """
 
 import asyncio
@@ -236,7 +237,11 @@ class AeroWebSocketServer:
                         await asyncio.to_thread(self.serial.send_homing)
                         self._joint_positions = [0.0] * 16
                         self._positions_initialized = True
-                await websocket.send(build_response(True, CommandType.HOMING.value))
+                try:
+                    await websocket.send(build_response(True, CommandType.HOMING.value))
+                except Exception as exc:
+                    # The requester may disconnect while homing runs for up to 175 s.
+                    logger.warning("Could not deliver homing response: %s", exc)
                 states = [JointState(joint_id, 0.0) for joint_id in JOINT_TO_SERVO_ID]
                 response = build_states_response(states)
                 for client in list(self.clients):

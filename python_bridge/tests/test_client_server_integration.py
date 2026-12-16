@@ -48,6 +48,25 @@ def test_client_ignores_malformed_joint_state_items():
     assert client._latest_states[0].angle == 30.0
 
 
+def test_client_accepts_states_from_object_or_legacy_array():
+    client = AeroWebSocketClient("127.0.0.1", 1)
+    client._handle_message('{"type":"states_response","data":{"joints":[{"joint_id":"index_middle","angle":30}]}}')
+    assert client._latest_states is not None
+    assert client._latest_states[0].joint_id == "index_middle"
+
+    client._latest_states = None
+    client._handle_message('{"type":"states_response","data":[{"joint_id":"index_proximal","angle":45}]}')
+    assert client._latest_states is not None
+    assert client._latest_states[0].joint_id == "index_proximal"
+    assert client._latest_states[0].angle == 45.0
+
+
+def test_client_send_raw_rejects_invalid_json_without_raising():
+    client = AeroWebSocketClient("127.0.0.1", 1)
+    assert client.send_raw("not json") is False
+    assert client.send_raw("[1, 2]") is False
+
+
 def test_client_server_fake_mode_roundtrip():
     port = _get_free_port()
     server = AeroWebSocketServer(host="127.0.0.1", port=port, use_fake_servo=True)

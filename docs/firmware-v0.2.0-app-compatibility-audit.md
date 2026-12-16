@@ -1,10 +1,12 @@
 # v0.2.0 固件与 Android APP 调用兼容性审计
 
+> 历史文档：下文“当前/本轮”均指各段记录的时点（2026-06/07）；组件名与协议结论仅作追溯，当前固件与验收状态见[根 README](../README.md)与[rc1 验收记录](v1.6.0-rc1-device-acceptance.md)。
+
 ## 2026-07-20 补充审计
 
 本节覆盖并取代下方以 `v1.5.3/v1.5.4` 为基线的历史发布结论；旧段落保留用于追溯。
 
-- 当前开发版本：Android `1.5.5`，最终 Android 与固件编译只以 GitHub Actions 为准，本轮未执行本地 Gradle/PlatformIO 编译。
+- 当时开发版本（截至 2026-07-20）：Android `1.5.5`，最终 Android 与固件编译只以 GitHub Actions 为准，本轮未执行本地 Gradle/PlatformIO 编译。
 - `firmware_bin/aero_hand_wifi.ino.bin` 与 merged 镜像已通过静态二进制契约检查确认缺少 `actuator_control`、能力握手和全部 App 配网命令，只能视为历史产物。
 - 推荐烧录入口：`v1.5.5+` GitHub Release 的 `firmware_v0.2.0_lefthand.bin` / `firmware_v0.2.0_righthand.bin`，或与当前 App 同一提交的 Firmware CI artifact，地址 `0x10000`。不能只按 v0.2.0 文件名判定配网兼容性。
 - App 按 `firmware_type + protocol_version` 判定能力：`firmware_ws v0.1.x` 和未声明协议版本的旧 v0.2.0 可执行器控制但禁用关联静态 IP 配网；本轮 v0.2.0 与当前 `esp32_wifi` 源码声明 `protocol_version=2` 后启用；未知旧固件降级 `multi_joint_control`。

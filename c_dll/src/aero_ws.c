@@ -21,6 +21,8 @@
     #include <arpa/inet.h>
     #include <netdb.h>
     #include <unistd.h>
+    #include <fcntl.h>
+    #include <errno.h>
     #include <pthread.h>
     typedef int SOCKET;
     #define SOCKET_ERROR -1
@@ -29,6 +31,11 @@
 
 #include "aero_ws.h"
 #include "../include/aero_ws_internal.h"
+
+#ifdef _WIN32
+    #include <bcrypt.h>
+    #pragma comment(lib, "bcrypt.lib")
+#endif
 
 // ============================================
 // 全局数据
@@ -42,21 +49,29 @@ static char g_error_msg[256] = {0};
 
 static void set_error(const char* msg) {
     strncpy(g_error_msg, msg, sizeof(g_error_msg) - 1);
+    g_error_msg[sizeof(g_error_msg) - 1] = '\0';
 }
 
 static SOCKET create_socket(void) {
 #ifdef _WIN32
     WSADATA wsa;
-    WSAStartup(MAKEWORD(2, 2), &wsa);
-#endif
+    if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) return INVALID_SOCKET;
+    SOCKET sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    if (sock == INVALID_SOCKET) WSACleanup();
+    return sock;
+#else
     return socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+#endif
 }
 
 static void close_socket(SOCKET sock) {
 #ifdef _WIN32
+    shutdown(sock, SD_BOTH);
     closesocket(sock);
     WSACleanup();
 #else
+    // Wake the receive thread blocked in recv()/select() before release.
+    shutdown(sock, SHUT_RDWR);
     close(sock);
 #endif
 }
@@ -147,46 +162,6 @@ static void base64_encode(const unsigned char* in, int len, char* out) {
     out[j] = '\0';
 }
 
-// Base64解码（用于握手验证）
-static int base64_decode(const char* in, unsigned char* out, int out_size) {
-    static const unsigned char decode_table[256] = {
-        0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,
-        0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,
-        0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0x3E,0xFF,0xFF,0xFF,0x3F,
-        0x34,0x35,0x36,0x37,0x38,0x39,0x3A,0x3B,0x3C,0x3D,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,
-        0xFF,0x00,0x01,0x02,0x03,0x04,0x05,0x06,0x07,0x08,0x09,0x0A,0x0B,0x0C,0x0D,0x0E,
-        0x0F,0x10,0x11,0x12,0x13,0x14,0x15,0x16,0x17,0x18,0x19,0xFF,0xFF,0xFF,0xFF,0xFF,
-        0xFF,0x1A,0x1B,0x1C,0x1D,0x1E,0x1F,0x20,0x21,0x22,0x23,0x24,0x25,0x26,0x27,0x28,
-        0x29,0x2A,0x2B,0x2C,0x2D,0x2E,0x2F,0x30,0x31,0x32,0x33,0xFF,0xFF,0xFF,0xFF,0xFF,
-        0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,
-        0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,
-        0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,
-        0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,
-        0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,
-        0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,
-        0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,
-        0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,0xFF,
-    };
-
-    int j = 0;
-    int val = 0;
-    int bits = 0;
-
-    for (int i = 0; in[i]; i++) {
-        if (in[i] == '=') break;
-        unsigned char c = (unsigned char)in[i];
-        if (decode_table[c] == 0xFF) return -1;
-        val = (val << 6) | decode_table[c];
-        bits += 6;
-        if (bits >= 8) {
-            if (j >= out_size) return -1;
-            out[j++] = (unsigned char)(val >> (bits - 8));
-            bits -= 8;
-        }
-    }
-    return j;
-}
-
 // 简单的 SHA1 计算（用于握手验证）
 static void sha1_hash(const unsigned char* data, int len, unsigned char* out) {
     // RFC 3174 简化实现
@@ -263,7 +238,6 @@ static void sha1_hash(const unsigned char* data, int len, unsigned char* out) {
     }
 }
 
-// 生成随机字节
 // 简单的 JSON 解析辅助：跳过空白
 static const char* json_skip_ws(const char* p) {
     while (*p && (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')) p++;
@@ -306,6 +280,10 @@ static int json_parse_number(const char* p, double* out) {
 // 返回解析出的关节数量，-1 表示失败
 // 注意: AeroStates 使用 AeroJoint* joints 指针，我们分配内存
 static int json_parse_joints_array(const char* p, AeroStates* states, int max_count) {
+    if (p == NULL || states == NULL || max_count <= 0 ||
+        (size_t)max_count > SIZE_MAX / sizeof(AeroJoint)) {
+        return -1;
+    }
     p = json_skip_ws(p);
     if (*p != '[') return -1;
     p++;
@@ -391,7 +369,7 @@ static int json_parse_joints_array(const char* p, AeroStates* states, int max_co
 
 // 解析 states 响应 JSON: {"type": "states_response", "data": {"joints": [...]}}
 int parse_states_response(const char* json, AeroStates* states, int max_count) {
-    if (!json || !states) return -1;
+    if (!json || !states || max_count <= 0) return -1;
 
     states->joints = NULL;
     states->count = 0;
@@ -429,16 +407,44 @@ int parse_states_response(const char* json, AeroStates* states, int max_count) {
     return -1;
 }
 
+// 生成随机字节：握手 Key 与 WebSocket mask 必须不可预测（RFC 6455 §5.3），
+// 优先使用操作系统 CSPRNG；仅在系统熵源不可用时退回时间种子 rand()。
+static int fill_os_random(unsigned char* buf, int len) {
+#ifdef _WIN32
+    return BCryptGenRandom(NULL, buf, (ULONG)len, BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0 ? 0 : -1;
+#else
+    int fd = open("/dev/urandom", O_RDONLY);
+    int filled = 0;
+    if (fd < 0) return -1;
+    while (filled < len) {
+        long n = (long)read(fd, buf + filled, (size_t)(len - filled));
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            break;
+        }
+        if (n == 0) break;
+        filled += (int)n;
+    }
+    close(fd);
+    return filled == len ? 0 : -1;
+#endif
+}
+
 static void generate_random_bytes(unsigned char* buf, int len) {
     int i;
-    // 初始化随机种子（仅在首次调用时）
+    if (len <= 0) return;
+    if (fill_os_random(buf, len) == 0) return;
+
+    // Fallback only when the OS entropy source fails: seed once and advance the
+    // PRNG on every call, so repeated handshake keys/masks do not repeat.
     static int seeded = 0;
+    static unsigned int fallback_counter = 0;
     if (!seeded) {
-        srand((unsigned int)time(NULL));
+        srand((unsigned int)time(NULL) ^ (unsigned int)(uintptr_t)buf);
         seeded = 1;
     }
     for (i = 0; i < len; i++) {
-        buf[i] = (unsigned char)(rand() % 256);
+        buf[i] = (unsigned char)((rand() >> 8) ^ (fallback_counter++ & 0xFF));
     }
 }
 
@@ -652,6 +658,22 @@ static int websocket_send(SOCKET sock, const char* data, int len) {
     return AERO_WS_OK;
 }
 
+// 客户端发送的控制帧（Pong/Close）同样必须带 mask（RFC 6455 §5.1）。
+static int websocket_send_control_masked(SOCKET sock, unsigned char opcode, const char* payload, int len) {
+    unsigned char frame[6 + 125];
+    unsigned char mask_key[4];
+    if (len < 0 || len > 125) return AERO_WS_INVALID_PARAM;
+
+    generate_random_bytes(mask_key, 4);
+    frame[0] = (unsigned char)(0x80 | opcode);
+    frame[1] = (unsigned char)(0x80 | len);
+    memcpy(frame + 2, mask_key, 4);
+    for (int i = 0; i < len; i++) {
+        frame[6 + i] = (unsigned char)payload[i] ^ mask_key[i % 4];
+    }
+    return send_all(sock, (const char*)frame, 6 + len);
+}
+
 // WebSocket接收（服务器响应，无需mask）
 static int websocket_recv(struct AeroWSContext* ctx, char* buffer, int buf_size, int timeout_ms) {
     SOCKET sock = ctx->sock;
@@ -696,15 +718,12 @@ static int websocket_recv(struct AeroWSContext* ctx, char* buffer, int buf_size,
         if (recv_exact_buffered(sock, payload, (int)length, ctx->handshake_pending,
                                 &ctx->handshake_pending_len) != 0) return -1;
         if (opcode == WS_OP_PING) {
-            char pong[2] = { (char)0x8A, (char)length };
-            if (send_all(sock, pong, 2) != 0 ||
-                send_all(sock, payload, (int)length) != 0) return -1;
+            if (websocket_send_control_masked(sock, WS_OP_PONG, payload, (int)length) != 0) return -1;
             continue;
         }
         if (opcode == WS_OP_PONG) continue;
         if (opcode == WS_OP_CLOSE) {
-            char close_frame[2] = { (char)0x88, 0 };
-            send_all(sock, close_frame, 2);
+            websocket_send_control_masked(sock, WS_OP_CLOSE, NULL, 0);
             set_error("WebSocket connection closed");
             return -1;
         }
@@ -747,7 +766,7 @@ const char* aero_ws_get_error(void) {
 }
 
 AeroWSHandle aero_ws_create(const char* host, int port) {
-    if (host == NULL || port <= 0) {
+    if (host == NULL || port <= 0 || port > 65535) {
         set_error("Invalid parameters");
         return NULL;
     }
@@ -795,9 +814,14 @@ void aero_ws_destroy(AeroWSHandle handle) {
 }
 
 int aero_ws_connect(AeroWSHandle handle, int timeout_ms) {
-    if (handle == NULL) return AERO_WS_INVALID_PARAM;
+    if (handle == NULL || timeout_ms <= 0) return AERO_WS_INVALID_PARAM;
 
     struct AeroWSContext* ctx = (struct AeroWSContext*)handle;
+
+    // Reconnecting must not leak the previous socket or receive thread.
+    if (ctx->connected || ctx->sock != INVALID_SOCKET) {
+        aero_ws_disconnect(handle);
+    }
 
     ctx->handshake_pending_len = 0;
     ctx->fragment_len = 0;
@@ -963,7 +987,7 @@ int aero_ws_get_states(AeroWSHandle handle, AeroStates* states, int max_count) {
         (long)time(NULL)
     );
 
-    if (websocket_send(ctx->sock, json, strlen(json)) != AERO_WS_OK) {
+    if (websocket_send(ctx->sock, json, (int)strlen(json)) != AERO_WS_OK) {
 #ifdef _WIN32
         WaitForSingleObject(ctx->states_mutex, INFINITE);
         ctx->states_pending = false;
@@ -1100,7 +1124,7 @@ int aero_ws_send_raw(AeroWSHandle handle, const char* json) {
         return AERO_WS_NOT_CONNECTED;
     }
 
-    if (websocket_send(ctx->sock, json, strlen(json)) != AERO_WS_OK) {
+    if (websocket_send(ctx->sock, json, (int)strlen(json)) != AERO_WS_OK) {
         return AERO_WS_SEND_ERROR;
     }
 
@@ -1174,6 +1198,7 @@ int aero_ws_start_receive(AeroWSHandle handle) {
 
     struct AeroWSContext* ctx = (struct AeroWSContext*)handle;
     if (!ctx->connected) return AERO_WS_NOT_CONNECTED;
+    if (ctx->running) return AERO_WS_OK;
 
     ctx->running = 1;
 

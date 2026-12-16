@@ -28,6 +28,12 @@ REQUIRED_PROTOCOL_MARKERS = (
     "wifi_start_ap",
     "wifi_clear_sta",
 )
+REQUIRED_BLE_UUID_MARKERS = (
+    "8c6f4a20-6c0b-4b7a-9d27-6df8a3210001",
+    "8c6f4a20-6c0b-4b7a-9d27-6df8a3210002",
+    "8c6f4a20-6c0b-4b7a-9d27-6df8a3210003",
+    "8c6f4a20-6c0b-4b7a-9d27-6df8a3210004",
+)
 WIFI_TRANSITION_ACTIONS = {
     "wifi_connect_sta": "WIFI_ACTION_CONNECT_STA",
     "wifi_start_ap": "WIFI_ACTION_START_AP",
@@ -180,10 +186,17 @@ def check_source_target(target: Path) -> list[str]:
     if target.is_file():
         source_files = [target]
     elif target.is_dir():
+        # Skip hidden and generated build directories such as .pio, which hold
+        # third-party library examples rather than this repository's firmware.
         source_files = sorted(
             path
             for path in target.rglob("*")
-            if path.is_file() and path.suffix.lower() in SOURCE_SUFFIXES
+            if path.is_file()
+            and path.suffix.lower() in SOURCE_SUFFIXES
+            and not any(
+                part.startswith(".") or part == "build"
+                for part in path.relative_to(target).parts[:-1]
+            )
         )
     else:
         return [f"{target}: source target does not exist"]
@@ -204,16 +217,26 @@ def check_source_target(target: Path) -> list[str]:
     return errors
 
 
-def check_binary(target: Path) -> list[str]:
+def check_binary(target: Path, require_ble: bool = False) -> list[str]:
     try:
         content = target.read_bytes()
     except OSError as error:
         return [f"{target}: cannot read firmware binary: {error}"]
-    return check_required_markers(target, content)
+    errors = check_required_markers(target, content)
+    if require_ble:
+        missing = [uuid for uuid in REQUIRED_BLE_UUID_MARKERS if uuid.encode("ascii") not in content]
+        if missing:
+            errors.append(f"{target}: missing required BLE UUID markers: {', '.join(missing)}")
+    return errors
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--require-ble",
+        action="store_true",
+        help="also require all four BLE UUID strings in each compiled .bin target",
+    )
     parser.add_argument(
         "targets",
         nargs="*",
@@ -228,8 +251,10 @@ def main() -> int:
     args = parse_args()
     errors: list[str] = []
     for target in args.targets:
-        if target.is_file() and target.suffix.lower() == ".bin":
-            errors.extend(check_binary(target))
+        if target.suffix.lower() == ".bin":
+            errors.extend(check_binary(target, require_ble=args.require_ble))
+        elif args.require_ble:
+            errors.append(f"{target}: --require-ble requires a compiled .bin target")
         else:
             errors.extend(check_source_target(target))
 

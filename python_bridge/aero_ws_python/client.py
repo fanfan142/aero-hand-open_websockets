@@ -134,8 +134,8 @@ class AeroWebSocketClient:
         loop = self._loop
         websocket = self.websocket
         if loop and not loop.is_closed() and websocket is not None:
-            future = asyncio.run_coroutine_threadsafe(websocket.close(), loop)
             try:
+                future = asyncio.run_coroutine_threadsafe(websocket.close(), loop)
                 future.result(timeout=2.0)
             except Exception:
                 pass
@@ -216,7 +216,14 @@ class AeroWebSocketClient:
             msg_type = obj.get("type", "")
 
             if msg_type == "states_response":
-                joints = obj.get("data", {}).get("joints", [])
+                raw_data = obj.get("data")
+                if isinstance(raw_data, dict):
+                    joints = raw_data.get("joints", [])
+                elif isinstance(raw_data, list):
+                    # Older standalone esp32_wifi builds sent joints directly in data.
+                    joints = raw_data
+                else:
+                    joints = []
                 if isinstance(joints, list):
                     states = []
                     for joint in joints:
@@ -360,9 +367,17 @@ class AeroWebSocketClient:
             json_str: JSON格式字符串
 
         Returns:
-            是否发送成功
+            是否发送成功；JSON 无效或不是对象时返回 False
         """
-        return self._send(json.loads(json_str))
+        try:
+            payload = json.loads(json_str)
+        except (TypeError, ValueError) as e:
+            logger.error("Invalid raw JSON: %s", e)
+            return False
+        if not isinstance(payload, dict):
+            logger.error("Raw message must be a JSON object")
+            return False
+        return self._send(payload)
 
 
 def main():

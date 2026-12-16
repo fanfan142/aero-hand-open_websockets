@@ -60,8 +60,7 @@ class AeroWSDLL:
         dll.aero_ws_set_joint.argtypes = [c_void_p, c_char_p, c_float, c_int]
         dll.aero_ws_set_joint.restype = c_int
 
-        # aero_ws_set_joints
-        # 简化版：使用JSON字符串
+        # aero_ws_set_joints 未封装：多关节指令通过 aero_ws_send_raw 发送 JSON
         dll.aero_ws_send_raw.argtypes = [c_void_p, c_char_p]
         dll.aero_ws_send_raw.restype = c_int
 

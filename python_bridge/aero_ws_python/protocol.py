@@ -126,7 +126,11 @@ def _coerce_int(value: Any, field_name: str) -> Tuple[Optional[int], Optional[st
         return None, f"Field '{field_name}' must be an integer"
     if isinstance(value, int):
         return value, None
-    if isinstance(value, str) and value.strip().isdigit():
+    if isinstance(value, float) and value.is_integer():
+        # JSON has a single number type, so 500.0 is a valid integer value.
+        return int(value), None
+    # isdecimal() (unlike isdigit()) only accepts characters int() can parse.
+    if isinstance(value, str) and value.strip().isdecimal():
         return int(value), None
     return None, f"Field '{field_name}' must be an integer"
 
